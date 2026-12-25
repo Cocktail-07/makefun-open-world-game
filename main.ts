@@ -1,4 +1,9 @@
 // Aether Vale — Open World — make.fun entrypoint (Node 22+).
+// Gameplay: explore a 3600×2600 map across 5 regions, talk to 5 NPCs,
+// complete 4 quests, and face a boss fight, with day/night cycles,
+// weather, a minimap, touch controls, and synthesized sound effects.
+// Controls: WASD/arrow keys move, Shift sprint, Space/J attack, E talk,
+// Q potion, P pause, M mute (touch: D-pad plus ATK/TALK/HEAL buttons).
 // Copies game/ and screenshots/ to the output dir and writes dossier.json.
 // NOTE: vendor/makefun-game.ts from the competition kit starter was not
 // available when this package was prepared; copy it unchanged from the kit
@@ -18,7 +23,7 @@ const shots = existsSync(join(here, "screenshots"))
   : [];
 const dossier = {
   title: 'Aether Vale — Open World',
-  description: 'A complete original open-world browser game: 5 regions, NPCs, 4 quests, boss fight, day/night and weather, minimap, touch controls. Static files, no network.',
+  description: 'A complete original open-world browser game on a 3600×2600 map: 5 regions, 5 NPCs, 4 quests, boss fight, day/night and weather, minimap, touch controls, synthesized sound effects. Static files, no network. Controls: WASD/arrow keys move, Shift sprint, Space/J attack, E talk/interact, Q drink potion, P pause, M mute; on touch use the D-pad and ATK/TALK/HEAL buttons.',
   entry: "game/index.html",
   screenshots: shots.map((f) => "screenshots/" + f),
 };
