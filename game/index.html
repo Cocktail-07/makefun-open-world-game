@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Aether Vale — An Open World Adventure</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#101827; font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif; color:#fff; }
+  #game { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .panel { position:absolute; background:rgba(12,18,32,.72); border:1px solid rgba(255,255,255,.22); border-radius:14px; backdrop-filter:blur(6px); box-shadow:0 8px 28px rgba(0,0,0,.35); }
+  #hud { top:14px; left:14px; padding:12px 14px; min-width:238px; pointer-events:none; }
+  #hud .name { font-weight:800; letter-spacing:.4px; font-size:17px; }
+  #hud .sub { font-size:12px; opacity:.85; margin:2px 0 8px; }
+  .bar { height:14px; background:rgba(255,255,255,.16); border-radius:99px; overflow:hidden; margin:5px 0; position:relative; }
+  .bar > div { height:100%; border-radius:99px; transition:width .18s ease; }
+  #hpFill { background:linear-gradient(90deg,#ff5a6e,#ffb35c); width:100%; }
+  #xpFill { background:linear-gradient(90deg,#38e1c6,#7c8cff); width:0%; }
+  .bar span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; text-shadow:0 1px 3px #000; }
+  #stats { display:flex; gap:12px; flex-wrap:wrap; font-size:13px; font-weight:700; margin-top:7px; }
+  #topbar { top:14px; left:50%; transform:translateX(-50%); padding:9px 18px; text-align:center; pointer-events:none; white-space:nowrap; }
+  #zoneName { font-size:18px; font-weight:900; letter-spacing:.6px; }
+  #clock { font-size:12px; opacity:.88; margin-top:1px; }
+  #rightBox { top:14px; right:14px; padding:10px; width:204px; pointer-events:none; }
+  #minimap { width:182px; height:132px; display:block; border-radius:9px; background:#20351f; }
+  #questBox { margin-top:9px; font-size:12.5px; line-height:1.45; }
+  #questBox b { color:#ffd76a; font-size:13px; }
+  .qdone { opacity:.55; text-decoration:line-through; }
+  #prompt { position:absolute; left:50%; bottom:118px; transform:translateX(-50%); padding:8px 16px; border-radius:99px; background:rgba(0,0,0,.62); border:1px solid rgba(255,255,255,.3); font-weight:800; font-size:14px; display:none; pointer-events:none; }
+  #dialogue { left:50%; bottom:22px; transform:translateX(-50%); width:min(720px,calc(100% - 28px)); padding:16px 20px 13px; display:none; }
+  #dlgName { color:#ffd76a; font-weight:900; font-size:16px; margin-bottom:5px; }
+  #dlgText { font-size:16px; line-height:1.55; }
+  #dlgHint { font-size:12px; opacity:.7; margin-top:8px; text-align:right; }
+  #toast { position:absolute; left:50%; top:22%; transform:translate(-50%,-50%); padding:14px 26px; border-radius:16px; background:rgba(20,28,48,.88); border:1px solid #ffd76a; font-size:20px; font-weight:900; text-align:center; display:none; pointer-events:none; box-shadow:0 12px 40px rgba(0,0,0,.5); }
+  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at center,rgba(20,34,64,.55),rgba(5,8,18,.88)); z-index:20; padding:18px; }
+  .card { max-width:680px; width:100%; max-height:92vh; overflow:auto; background:linear-gradient(160deg,rgba(24,36,64,.96),rgba(14,20,38,.96)); border:1px solid rgba(255,215,106,.5); border-radius:22px; padding:30px 34px; text-align:center; box-shadow:0 24px 70px rgba(0,0,0,.6); }
+  .card h1 { font-size:44px; letter-spacing:1px; background:linear-gradient(90deg,#ffe29a,#7ce7c4,#8fb7ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .card h2 { font-size:30px; color:#ffd76a; }
+  .card p { line-height:1.6; margin:12px 0; opacity:.94; }
+  .controls { display:grid; grid-template-columns:1fr 1fr; gap:7px 22px; text-align:left; margin:16px auto; max-width:520px; font-size:14.5px; }
+  kbd { background:#2b3a5e; border:1px solid #5a6f9e; border-bottom-width:3px; border-radius:6px; padding:1px 8px; font-family:inherit; font-weight:800; font-size:12.5px; }
+  .bigbtn { background:linear-gradient(90deg,#ffb35c,#ff5a6e); color:#fff; border:none; font-size:19px; font-weight:900; padding:14px 42px; border-radius:99px; cursor:pointer; box-shadow:0 10px 30px rgba(255,90,110,.4); transition:transform .12s; }
+  .bigbtn:hover { transform:scale(1.05); }
+  #touch { position:absolute; inset:auto 0 0 0; display:none; justify-content:space-between; padding:0 16px 86px; pointer-events:none; z-index:10; }
+  .dpad { display:grid; grid-template-columns:52px 52px 52px; grid-template-rows:52px 52px 52px; gap:4px; pointer-events:auto; }
+  .tbtn { width:52px; height:52px; border-radius:50%; border:1px solid rgba(255,255,255,.45); background:rgba(10,16,30,.55); color:#fff; font-size:19px; font-weight:900; touch-action:none; user-select:none; }
+  .tbtn:active { background:rgba(255,179,92,.75); }
+  .actions { display:flex; flex-direction:column; gap:10px; justify-content:flex-end; pointer-events:auto; }
+  .actions .tbtn { width:66px; height:66px; font-size:13px; }
+  @media (pointer:coarse) { #touch{display:flex;} #rightBox{width:150px;} #minimap{width:128px;height:94px;} #hud{min-width:180px;} #topbar{display:none;} .card h1{font-size:32px;} }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="panel">
+  <div class="name">✦ Wren of Aether Vale</div>
+  <div class="sub" id="levelLine">Level 1 · Adventurer</div>
+  <div class="bar"><div id="hpFill"></div><span id="hpText">100 / 100</span></div>
+  <div class="bar"><div id="xpFill"></div><span id="xpText">XP 0</span></div>
+  <div id="stats"><span>🪙 <span id="coins">0</span></span><span>💎 <span id="shards">0</span></span><span>🌿 <span id="herbs">0</span></span><span>🧪 <span id="potions">1</span> (Q)</span></div>
+</div>
+
+<div id="topbar" class="panel"><div id="zoneName">Sunmeadow Village</div><div id="clock">☀️ Morning · Clear</div></div>
+
+<div id="rightBox" class="panel">
+  <canvas id="minimap" width="364" height="264"></canvas>
+  <div id="questBox"><b>📜 Quests</b><div id="questList">Talk to the villagers with a <b>!</b> marker.</div></div>
+</div>
+
+<div id="prompt"></div>
+<div id="dialogue" class="panel"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgHint">Press E / tap TALK to continue ▸</div></div>
+<div id="toast"></div>
+
+<div id="touch">
+  <div class="dpad">
+    <span></span><button class="tbtn" data-k="up">▲</button><span></span>
+    <button class="tbtn" data-k="left">◀</button><span></span><button class="tbtn" data-k="right">▶</button>
+    <span></span><button class="tbtn" data-k="down">▼</button><span></span>
+  </div>
+  <div class="actions">
+    <button class="tbtn" id="btnPotion">🧪 HEAL</button>
+    <button class="tbtn" id="btnTalk">TALK</button>
+    <button class="tbtn" id="btnAtk">⚔ ATK</button>
+  </div>
+</div>
+
+<div class="overlay" id="menu">
+  <div class="card">
+    <h1>AETHER VALE</h1>
+    <p>A tiny open world in a single file. Explore five regions — Sunmeadow Village, Whisperpine Forest, Mirror Lake, the Ember Dunes and Frostpeak — help the villagers, gather Star Shards, battle wild creatures, and face the Ember Golem.</p>
+    <div class="controls">
+      <div><kbd>W A S D</kbd> / <kbd>←↑↓→</kbd> Move</div><div><kbd>Space</kbd> / <kbd>J</kbd> Attack</div>
+      <div><kbd>E</kbd> Talk / interact</div><div><kbd>Q</kbd> Drink potion</div>
+      <div><kbd>Shift</kbd> Sprint</div><div><kbd>P</kbd> Pause · <kbd>M</kbd> Mute</div>
+    </div>
+    <p>🏆 <b>Goal:</b> complete all 4 quests. Watch the minimap — <span style="color:#ffd76a">yellow</span> is a villager, <span style="color:#7ce7ff">cyan</span> a Star Shard, <span style="color:#ff7a7a">red</span> danger. Night falls and weather rolls in, so keep a potion handy!</p>
+    <button class="bigbtn" id="startBtn">▶ Begin Adventure</button>
+  </div>
+</div>
+
+<div class="overlay" id="endScreen" style="display:none">
+  <div class="card"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="endBtn"></button></div>
+</div>
+
+<script>
+"use strict";
+/* ============ Aether Vale — original single-file open world game ============ */
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+const mini = document.getElementById('minimap'), mctx = mini.getContext('2d');
+let VW = 0, VH = 0;
+function resize(){ VW = canvas.width = innerWidth; VH = canvas.height = innerHeight; }
+addEventListener('resize', resize); resize();
+
+const WORLD = { w: 3600, h: 2600 };
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const dist = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+const lerp = (a,b,t)=>a+(b-a)*t;
+/* deterministic RNG so the world is the same every visit */
+let seed = 1234567;
+function rnd(){ seed = (seed*1103515245 + 12345) % 2147483648; return seed/2147483648; }
+const rr = (a,b)=>a + rnd()*(b-a);
+
+/* ---------- audio (tiny synth, no assets) ---------- */
+let audioCtx = null, muted = false;
+function beep(freq, dur, type, vol){
+  if (muted) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol||0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur||0.12));
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + (dur||0.12));
+  }catch(e){}
+}
+const sfx = {
+  coin:()=>{beep(1180,.08,'sine',.05); setTimeout(()=>beep(1560,.1,'sine',.04),55);},
+  hit:()=>beep(180,.09,'square',.05), hurt:()=>beep(120,.16,'sawtooth',.06),
+  quest:()=>{[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.16,'triangle',.06),i*95));},
+  level:()=>{[440,554,659,880].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle',.06),i*90));},
+  talk:()=>beep(660,.06,'triangle',.035)
+};
+
+/* ---------- world layout ---------- */
+const LAKE = { x:1750, y:2080, rx:520, ry:300 };
+const zones = [
+  { name:'Mirror Lake',        test:(x,y)=>((x-LAKE.x)/LAKE.rx)**2 + ((y-LAKE.y)/LAKE.ry)**2 < 1.25 },
+  { name:'The Ember Dunes',    test:x=>x > 2620 },
+  { name:'Frostpeak',          test:(x,y)=>y < 520 && x > 1500 },
+  { name:'Whisperpine Forest', test:x=>x < 1050 },
+  { name:'Sunmeadow Village',  test:(x,y)=>Math.hypot(x-1800,y-1250) < 470 },
+  { name:'Sunmeadow Fields',   test:()=>true }
+];
+function zoneAt(x,y){ for (const z of zones) if (z.test(x,y)) return z.name; return 'Aether Vale'; }
+
+const obstacles = [];   // {x,y,r} trees/rocks/crystals
+const decor = [];       // flowers/grass (no collision)
+const houses = [
+  {x:1560,y:1060,w:190,h:140,c:'#b5654a',label:'Elder’s House'},
+  {x:1980,y:1030,w:200,h:150,c:'#7a6a9e',label:'Smithy'},
+  {x:1530,y:1400,w:180,h:135,c:'#4a8a6a',label:'Herbalist'},
+  {x:2020,y:1420,w:185,h:140,c:'#c99a3c',label:'Market Stall'},
+  {x:1760,y:860, w:170,h:130,c:'#5a7ab5',label:'Watch Post'}
+];
+function inLake(x,y,pad){ pad=pad||0; return ((x-LAKE.x)/(LAKE.rx+pad))**2 + ((y-LAKE.y)/(LAKE.ry+pad))**2 < 1; }
+function nearVillage(x,y){ return Math.hypot(x-1800,y-1250) < 430; }
+
+for (let i=0;i<520;i++){ /* trees: dense in forest, sparse elsewhere */
+  const inForest = rnd() < 0.55;
+  const x = inForest ? rr(90,1080) : rr(90,WORLD.w-90);
+  const y = rr(110,WORLD.h-90);
+  if (inLake(x,y,30) || nearVillage(x,y) || x>2680) continue;
+  obstacles.push({x,y,r:15,kind: y<520&&x>1500 ? 'snowpine' : 'pine', s:rr(.8,1.35)});
+}
+for (let i=0;i<150;i++){
+  const x=rr(80,WORLD.w-80), y=rr(90,WORLD.h-80);
+  if (inLake(x,y,10) || nearVillage(x,y)) continue;
+  obstacles.push({x,y,r:rr(13,26),kind: x>2620 ? (rnd()<.4?'cactus':'dunerock') : (y<520&&x>1500?'icerock':'rock'), s:rr(.8,1.4)});
+}
+for (let i=0;i<60;i++){ /* glowing crystals in dunes & frostpeak */
+  const east = rnd()<.5;
+  obstacles.push({x: east?rr(2720,3480):rr(1700,3400), y: east?rr(300,2400):rr(130,470), r:13, kind:'crystal', s:rr(.8,1.5)});
+}
+for (let i=0;i<900;i++){
+  const x=rr(40,WORLD.w-40), y=rr(40,WORLD.h-40);
+  if (inLake(x,y,0) || x>2620) continue;
+  decor.push({x,y,kind: rnd()<.35?'flower':'grass', c:['#ff8fb3','#ffd76a','#c39bff','#ffffff'][Math.floor(rnd()*4)], s:rr(.7,1.3)});
+}
+const lamps = [];
+for (let i=0;i<10;i++){ const a=i/10*Math.PI*2; lamps.push({x:1800+Math.cos(a)*330, y:1250+Math.sin(a)*300}); }
+
+/* ---------- player ---------- */
+const player = {
+  x:1800, y:1330, r:17, speed:245, hp:100, maxHp:100, level:1, xp:0, xpNext:60,
+  coins:25, shards:0, herbs:0, potions:1, damage:16, face:{x:0,y:1},
+  attackT:0, attackCd:0, hurtT:0, walkT:0, moving:false
+};
+const stats = { slimes:0, kills:0, startedAt:Date.now() };
+
+/* ---------- NPCs & quests ---------- */
+const npcs = [
+  { id:'mira', name:'Elder Mira',  x:1660, y:1240, c:'#8e5bb5', hat:'hood',  quest:'shards' },
+  { id:'bram', name:'Bram the Smith', x:2085, y:1210, c:'#b5654a', hat:'cap', quest:'slimes' },
+  { id:'lina', name:'Lina the Herbalist', x:1645, y:1470, c:'#3f9e6e', hat:'flower', quest:'herbs' },
+  { id:'sol',  name:'Captain Sol', x:1850, y:1020, c:'#3c6ab5', hat:'helm', quest:'boss' },
+  { id:'pip',  name:'Pip the Trader', x:2115, y:1500, c:'#c99a3c', hat:'cap', quest:null }
+];
+const quests = {
+  shards:{ title:'Shards of Starlight', giver:'mira', state:'available', target:8, reward:{coins:60,xp:50},
+           ask:'Star Shards fell across the Vale last night, Wren. Bring me 8 of them — follow the cyan dots on your map.',
+           done:'You found them all! The Vale glows a little brighter tonight.' },
+  slimes:{ title:'Slime Trouble', giver:'bram', state:'available', target:5, reward:{coins:50,xp:45},
+           ask:'Slimes keep bouncing into my forge yard from the fields. Defeat 5 of the green pests for me?',
+           done:'Ha! The yard is quiet at last. Take this — you earned it.' },
+  herbs: { title:'Moonpetal Remedy', giver:'lina', state:'available', target:6, reward:{coins:45,xp:40,potions:1},
+           ask:'I need 6 Moonpetal herbs for a remedy. They grow in Whisperpine Forest and by Mirror Lake.',
+           done:'Perfect petals! Here — coins, and a potion for the road.' },
+  boss:  { title:'The Ember Golem', giver:'sol', state:'locked', target:1, reward:{coins:200,xp:150},
+           ask:'You have proven yourself, Wren. The Ember Golem has woken in the Dunes to the east. Defeat it and the Vale is safe.',
+           done:'The Golem is rubble and the Vale is safe. You are a true hero of Aether Vale!' }
+};
+function questProgress(id){
+  if (id==='shards') return Math.min(player.shards, quests.shards.target);
+  if (id==='herbs')  return Math.min(player.herbs, quests.herbs.target);
+  if (id==='slimes') return Math.min(stats.slimes, quests.slimes.target);
+  if (id==='boss')   return quests.boss.state==='done' ? 1 : (bossDefeated?1:0);
+  return 0;
+}
+function questsDone(){ return Object.values(quests).filter(q=>q.state==='done').length; }
+
+/* ---------- pickups ---------- */
+const pickups = [];
+function addPickup(kind,x,y){ pickups.push({kind,x,y,taken:false,bob:rnd()*6.28}); }
+[[420,420],[820,300],[300,1500],[700,2050],[1750,700],[2400,420],[3050,650],[3300,1500],[2950,2200],[2300,2250],[1200,2350],[1250,650]]
+  .forEach(p=>addPickup('shard',p[0],p[1]));
+for (let i=0;i<12;i++) addPickup('herb', rr(150,1000), rr(200,2300));
+for (let i=0;i<6;i++)  addPickup('herb', LAKE.x+rr(-560,560), LAKE.y+rr(-360,360));
+for (let i=0;i<70;i++){ const x=rr(120,WORLD.w-120), y=rr(120,WORLD.h-120); if(!inLake(x,y,0)) addPickup('coin',x,y); }
+[[1800,1180],[900,1200],[2700,1250],[1750,1750]].forEach(p=>addPickup('heart',p[0],p[1]));
+
+/* ---------- enemies ---------- */
+const ENEMY_TYPES = {
+  slime:   { hp:34,  speed:62,  dmg:8,  xp:14, coins:6,  r:19, name:'Slime' },
+  wolf:    { hp:55,  speed:118, dmg:12, xp:24, coins:10, r:20, name:'Thorn Wolf' },
+  skeleton:{ hp:75,  speed:78,  dmg:16, xp:36, coins:16, r:19, name:'Dune Skeleton' },
+  golem:   { hp:340, speed:56,  dmg:26, xp:150,coins:200,r:44, name:'Ember Golem' }
+};
+let enemies = [], bossDefeated = false, bossSpawned = false;
+function spawnEnemy(type,x,y){
+  const t = ENEMY_TYPES[type];
+  enemies.push({ type, x, y, homeX:x, homeY:y, hp:t.hp, maxHp:t.hp, speed:t.speed, dmg:t.dmg,
+                 xp:t.xp, coins:t.coins, r:t.r, name:t.name, atkCd:0, hurtT:0, wanderT:rnd()*3, wx:x, wy:y, dead:false });
+}
+for (let i=0;i<10;i++) spawnEnemy('slime', rr(1150,2450), rr(500,2100));
+for (let i=0;i<7;i++)  spawnEnemy('wolf', rr(180,950), rr(250,2250));
+for (let i=0;i<6;i++)  spawnEnemy('skeleton', rr(2750,3400), rr(350,2250));
+for (let i=0;i<4;i++)  spawnEnemy('wolf', rr(1900,3300), rr(150,450));
+function spawnBoss(){ if (!bossSpawned){ bossSpawned = true; spawnEnemy('golem', 3220, 1280); toast('🔥 The Ember Golem has awakened in the east!'); } }
+
+/* ---------- particles & floating text ---------- */
+let particles = [], floaters = [];
+function burst(x,y,color,n,spd){
+  for (let i=0;i<(n||14);i++){ const a=rnd()*6.28, s=rr(30,spd||150);
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:rr(.35,.8),max:.8,color,r:rr(2,4.5)}); }
+}
+function floater(x,y,text,color){ floaters.push({x,y,text,color:color||'#fff',life:1.15}); }
+
+/* ---------- game state ---------- */
+let state = 'menu';            // menu | playing | dead | won
+let paused = false, dialogueOpen = false, nearNpc = null;
+let dayT = 0.32;               // 0..1, 0.25 = sunrise, 0.75 = sunset
+let weather = 'Clear', weatherT = 40;
+const WEATHERS = ['Clear','Clear','Rain','Clear','Snow','Rain'];
+let weatherIdx = 0, precip = [];
+let toastTimer = null;
+function toast(msg, ms){
+  const el = document.getElementById('toast'); el.textContent = msg; el.style.display='block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>el.style.display='none', ms||2600);
+}
+function showDialogue(name, text){
+  dialogueOpen = true; sfx.talk();
+  document.getElementById('dlgName').textContent = name;
+  document.getElementById('dlgText').textContent = text;
+  document.getElementById('dialogue').style.display = 'block';
+}
+function hideDialogue(){ dialogueOpen = false; document.getElementById('dialogue').style.display='none'; }
+
+function gainXp(n){
+  player.xp += n; floater(player.x, player.y-34, '+'+n+' XP', '#7ce7c4');
+  while (player.xp >= player.xpNext){
+    player.xp -= player.xpNext; player.level++; player.xpNext = Math.round(player.xpNext*1.55);
+    player.maxHp += 18; player.hp = player.maxHp; player.damage += 4;
+    burst(player.x, player.y, '#ffd76a', 34, 220); sfx.level();
+    toast('⭐ Level up! You are now level '+player.level+' — fully healed, +4 damage.');
+  }
+}
+function completeQuest(id){
+  const q = quests[id]; q.state = 'done'; sfx.quest();
+  player.coins += q.reward.coins||0;
+  if (q.reward.potions) player.potions += q.reward.potions;
+  burst(player.x, player.y-10, '#ffd76a', 30, 200);
+  toast('📜 Quest complete: '+q.title+'  (+'+(q.reward.coins||0)+' coins)');
+  gainXp(q.reward.xp||0);
+  if (questsDone()===3 && quests.boss.state==='locked'){
+    quests.boss.state = 'available';
+    setTimeout(()=>toast('⚔ Captain Sol at the Watch Post needs you — final quest unlocked!'), 2900);
+  }
+  if (id==='boss') winGame();
+}
+function talkTo(npc){
+  if (npc.id === 'pip'){
+    if (player.coins >= 15){ player.coins -= 15; player.potions++; sfx.coin();
+      showDialogue(npc.name, 'One healing potion, 15 coins — pleasure doing business! Press Q to drink it. (You now have '+player.potions+'.)');
+    } else showDialogue(npc.name, 'Potions are 15 coins, friend. Defeat creatures or finish quests and come back rich!');
+    return;
+  }
+  const q = quests[npc.quest];
+  if (q.state === 'locked'){ showDialogue(npc.name, 'Help Mira, Bram and Lina first, Wren. Then we will talk about the east.'); return; }
+  if (q.state === 'available'){
+    q.state = 'active'; if (npc.quest==='boss') spawnBoss();
+    showDialogue(npc.name, q.ask + '  [Quest accepted: ' + q.title + ']'); sfx.quest(); return;
+  }
+  if (q.state === 'active'){
+    if (questProgress(npc.quest) >= q.target){ showDialogue(npc.name, q.done); completeQuest(npc.quest); }
+    else showDialogue(npc.name, 'Progress: ' + questProgress(npc.quest) + ' / ' + q.target + '. You can do it, Wren — check your quest tracker and minimap.');
+    return;
+  }
+  showDialogue(npc.name, 'Thank you again, hero. The Vale is lucky to have you.');
+}
+function winGame(){
+  state = 'won';
+  const mins = Math.max(1, Math.round((Date.now()-stats.startedAt)/60000));
+  document.getElementById('endTitle').textContent = '🏆 Hero of Aether Vale!';
+  document.getElementById('endText').textContent =
+    'All 4 quests complete in about '+mins+' minute(s). Final level '+player.level+', '+player.coins+
+    ' coins, '+stats.kills+' creatures defeated. The Star Shards shine, the forge is quiet, and the Ember Golem is rubble. Thank you for playing!';
+  const b = document.getElementById('endBtn'); b.textContent = '↻ Play Again';
+  b.onclick = ()=>location.reload();
+  document.getElementById('endScreen').style.display = 'flex';
+}
+function die(){
+  state = 'dead'; sfx.hurt();
+  document.getElementById('endTitle').textContent = '💀 You have fallen…';
+  document.getElementById('endText').textContent = 'The Vale’s magic carries you back to Sunmeadow Village. You lose 10 coins, but keep your level, quests and items.';
+  const b = document.getElementById('endBtn'); b.textContent = '✦ Wake Up in the Village';
+  b.onclick = ()=>{
+    player.hp = player.maxHp; player.x = 1800; player.y = 1330;
+    player.coins = Math.max(0, player.coins-10);
+    document.getElementById('endScreen').style.display='none'; state='playing';
+  };
+  document.getElementById('endScreen').style.display = 'flex';
+}
+
+/* ---------- input ---------- */
+const keys = {};
+addEventListener('keydown', e=>{
+  const k = e.key.toLowerCase();
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+  keys[k] = true;
+  if (state !== 'playing') return;
+  if (k==='e' || k==='enter'){ if (dialogueOpen) hideDialogue(); else if (nearNpc) talkTo(nearNpc); }
+  if ((k===' '||k==='j') && !dialogueOpen) attack();
+  if (k==='q') drinkPotion();
+  if (k==='p'){ paused = !paused; toast(paused?'⏸ Paused — press P to resume':'▶ Resumed', 1400); }
+  if (k==='m'){ muted = !muted; toast(muted?'🔇 Sound off':'🔊 Sound on', 1200); }
+});
+addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
+document.querySelectorAll('.tbtn[data-k]').forEach(btn=>{
+  const map = {up:'w',down:'s',left:'a',right:'d'}, k = map[btn.dataset.k];
+  const on = e=>{ e.preventDefault(); keys[k]=true; }, off = e=>{ e.preventDefault(); keys[k]=false; };
+  btn.addEventListener('pointerdown',on); btn.addEventListener('pointerup',off);
+  btn.addEventListener('pointerleave',off); btn.addEventListener('pointercancel',off);
+});
+document.getElementById('btnAtk').addEventListener('pointerdown', e=>{ e.preventDefault(); if(state==='playing'&&!dialogueOpen) attack(); });
+document.getElementById('btnPotion').addEventListener('pointerdown', e=>{ e.preventDefault(); if(state==='playing') drinkPotion(); });
+document.getElementById('btnTalk').addEventListener('pointerdown', e=>{ e.preventDefault();
+  if (state!=='playing') return; if (dialogueOpen) hideDialogue(); else if (nearNpc) talkTo(nearNpc); });
+document.getElementById('dialogue').addEventListener('click', hideDialogue);
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  document.getElementById('menu').style.display='none'; state='playing'; stats.startedAt=Date.now();
+  toast('✦ Welcome to Aether Vale! Talk to Elder Mira ( ! ) to begin.', 3400); beep(523,.15,'triangle',.06);
+});
+
+function drinkPotion(){
+  if (player.potions<=0){ toast('🧪 No potions left — buy one from Pip the Trader (15 coins).'); return; }
+  if (player.hp>=player.maxHp){ toast('❤ Health is already full.'); return; }
+  player.potions--; player.hp = Math.min(player.maxHp, player.hp+45);
+  burst(player.x,player.y,'#7ce7c4',18,130); floater(player.x,player.y-36,'+45 HP','#7ce7c4'); beep(880,.14,'sine',.05);
+}
+function attack(){
+  if (player.attackCd > 0) return;
+  player.attackCd = 0.34; player.attackT = 0.2; beep(320,.06,'triangle',.03);
+  const reach = 82;
+  for (const en of enemies){
+    if (en.dead) continue;
+    const d = dist(player,en);
+    if (d > reach + en.r) continue;
+    const dot = ((en.x-player.x)*player.face.x + (en.y-player.y)*player.face.y) / (d||1);
+    if (dot < 0.25 && d > 34) continue;
+    const crit = Math.random() < 0.15;
+    const dmg = Math.round(player.damage * rr(.85,1.2) * (crit?1.8:1));
+    en.hp -= dmg; en.hurtT = .18;
+    en.x += player.face.x*26; en.y += player.face.y*26;
+    floater(en.x, en.y-en.r-8, (crit?'CRIT ':'')+dmg, crit?'#ffd76a':'#ffffff');
+    burst(en.x,en.y,'#ffb35c',8,140); sfx.hit();
+    if (en.hp <= 0) killEnemy(en);
+  }
+}
+function killEnemy(en){
+  en.dead = true; stats.kills++;
+  if (en.type==='slime') stats.slimes++;
+  burst(en.x,en.y, en.type==='golem'?'#ff8a3c':'#a8e063', en.type==='golem'?70:24, 240);
+  player.coins += en.coins; floater(en.x,en.y-30,'+'+en.coins+' 🪙','#ffd76a'); sfx.coin();
+  gainXp(en.xp);
+  if (en.type==='golem'){ bossDefeated = true; toast('🔥 The Ember Golem is defeated! Return to Captain Sol.'); }
+  else if (Math.random()<0.3) addPickup('heart', en.x, en.y);
+  /* gentle respawn so the world never empties (not for the boss) */
+  if (en.type!=='golem') setTimeout(()=>{ if(state!=='won') spawnEnemy(en.type, en.homeX+rr(-160,160), en.homeY+rr(-160,160)); }, 25000);
+}
+
+/* ---------- update ---------- */
+function collide(x,y,r){
+  x = clamp(x, 46, WORLD.w-46); y = clamp(y, 60, WORLD.h-46);
+  for (const o of obstacles){
+    const dx=x-o.x, dy=y-o.y, d=Math.hypot(dx,dy), min=r+o.r*0.72;
+    if (d>0 && d<min){ x = o.x + dx/d*min; y = o.y + dy/d*min; }
+  }
+  for (const h of houses){
+    const cx = clamp(x, h.x, h.x+h.w), cy = clamp(y, h.y, h.y+h.h);
+    const dx=x-cx, dy=y-cy, d=Math.hypot(dx,dy);
+    if (d>0 && d<r){ x = cx + dx/d*r; y = cy + dy/d*r; }
+    else if (d===0){ y = h.y + h.h + r; }
+  }
+  return {x,y};
+}
+let cam = {x:1800,y:1250};
+function update(dt){
+  /* clock & weather */
+  dayT = (dayT + dt/240) % 1;
+  weatherT -= dt;
+  if (weatherT<=0){ weatherIdx=(weatherIdx+1)%WEATHERS.length; weather=WEATHERS[weatherIdx]; weatherT=45;
+    if (weather!=='Clear') toast(weather==='Rain'?'🌧 Rain rolls over the Vale…':'❄ Snow begins to fall…',2000); }
+  if (weather!=='Clear'){
+    for (let i=0;i<3;i++) precip.push({x:cam.x+rr(-VW/2,VW/2), y:cam.y-VH/2-10, v:rr(260,420), sway:rr(-30,30)});
+  }
+  precip = precip.filter(p=>p.y < cam.y+VH/2+20);
+  for (const p of precip){ p.y += p.v*dt*(weather==='Snow'?0.35:1); p.x += p.sway*dt; }
+
+  /* movement */
+  let mx=0,my=0;
+  if (keys['w']||keys['arrowup']) my-=1;
+  if (keys['s']||keys['arrowdown']) my+=1;
+  if (keys['a']||keys['arrowleft']) mx-=1;
+  if (keys['d']||keys['arrowright']) mx+=1;
+  player.moving = (mx!==0||my!==0);
+  if (player.moving){
+    const len=Math.hypot(mx,my); mx/=len; my/=len; player.face={x:mx,y:my};
+    let sp = player.speed * ((keys['shift'])?1.45:1);
+    if (inLake(player.x,player.y,0)) sp *= 0.55;                 /* wading */
+    if (weather==='Rain') sp *= 0.94;
+    const np = collide(player.x+mx*sp*dt, player.y+my*sp*dt, player.r);
+    player.x=np.x; player.y=np.y; player.walkT += dt*10;
+  }
+  player.attackCd = Math.max(0, player.attackCd-dt);
+  player.attackT  = Math.max(0, player.attackT-dt);
+  player.hurtT    = Math.max(0, player.hurtT-dt);
+  cam.x = lerp(cam.x, player.x, 1-Math.pow(0.0018,dt));
+  cam.y = lerp(cam.y, player.y, 1-Math.pow(0.0018,dt));
+
+  /* nearest NPC */
+  nearNpc = null; let best = 86;
+  for (const n of npcs){ const d=dist(player,n); if (d<best){ best=d; nearNpc=n; } }
+  const prompt = document.getElementById('prompt');
+  if (nearNpc && !dialogueOpen){ prompt.textContent = 'E — Talk to '+nearNpc.name; prompt.style.display='block'; }
+  else prompt.style.display='none';
+
+  /* pickups */
+  for (const p of pickups){
+    if (p.taken || dist(player,p) > 34) continue;
+    p.taken = true;
+    if (p.kind==='coin'){ player.coins+=5; floater(p.x,p.y-16,'+5 🪙','#ffd76a'); sfx.coin(); }
+    if (p.kind==='shard'){ player.shards++; burst(p.x,p.y,'#7ce7ff',22,180); sfx.quest();
+      toast('💎 Star Shard collected ('+Math.min(player.shards,8)+'/8)'); }
+    if (p.kind==='herb'){ player.herbs++; burst(p.x,p.y,'#a8e063',14,130); beep(740,.1,'triangle',.05);
+      floater(p.x,p.y-16,'🌿 Moonpetal ('+Math.min(player.herbs,6)+'/6)','#a8e063'); }
+    if (p.kind==='heart'){ player.hp=Math.min(player.maxHp,player.hp+30); floater(p.x,p.y-16,'+30 HP','#ff8fb3'); beep(880,.12,'sine',.05); }
+  }
+
+  /* enemies */
+  const nightBoost = darkness()>0.45 ? 1.12 : 1;
+  for (const en of enemies){
+    if (en.dead) continue;
+    en.atkCd = Math.max(0,en.atkCd-dt); en.hurtT = Math.max(0,en.hurtT-dt);
+    const d = dist(player,en), aggro = en.type==='golem' ? 460 : 300;
+    let tx,ty,sp=en.speed*nightBoost;
+    if (d < aggro){ tx=player.x; ty=player.y; }
+    else { en.wanderT-=dt; if(en.wanderT<=0){ en.wanderT=rr(2,4.5); en.wx=en.homeX+rr(-170,170); en.wy=en.homeY+rr(-170,170);} tx=en.wx; ty=en.wy; sp*=0.35; }
+    const dd = Math.hypot(tx-en.x,ty-en.y);
+    if (dd > (d<aggro? en.r+player.r-4 : 8)){
+      en.x += (tx-en.x)/dd*sp*dt; en.y += (ty-en.y)/dd*sp*dt;
+      en.x = clamp(en.x,50,WORLD.w-50); en.y = clamp(en.y,64,WORLD.h-50);
+    }
+    if (d < en.r+player.r+6 && en.atkCd<=0){
+      en.atkCd = 0.9; player.hp -= en.dmg; player.hurtT = .3; sfx.hurt();
+      floater(player.x,player.y-38,'-'+en.dmg,'#ff7a7a'); burst(player.x,player.y,'#ff5a6e',10,150);
+      if (player.hp<=0){ player.hp=0; die(); }
+    }
+  }
+  enemies = enemies.filter(e=>!e.dead);
+
+  particles = particles.filter(p=>(p.life-=dt)>0);
+  for (const p of particles){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=260*dt; }
+  floaters = floaters.filter(f=>(f.life-=dt)>0);
+  for (const f of floaters) f.y -= 42*dt;
+}
+function darkness(){ /* 0 = midday, ~0.62 = midnight */
+  const sun = Math.sin((dayT-0.25)*Math.PI*2);       // peaks at noon
+  return clamp(0.34 - sun*0.42, 0, 0.62);
+}
+function clockLabel(){
+  const mins = Math.floor(dayT*24*60), hh = String(Math.floor(mins/60)).padStart(2,'0'), mm = String(mins%60).padStart(2,'0');
+  const icon = darkness()>0.4 ? '🌙 Night' : (dayT<0.32?'🌅 Morning':(dayT<0.68?'☀️ Day':'🌇 Evening'));
+  const wIcon = weather==='Rain'?'🌧 Rain':(weather==='Snow'?'❄ Snow':'✨ Clear');
+  return icon+' '+hh+':'+mm+' · '+wIcon;
+}
+
+/* ---------- drawing ---------- */
+function drawGround(){
+  const x0=cam.x-VW/2-80, y0=cam.y-VH/2-80, x1=cam.x+VW/2+80, y1=cam.y+VH/2+80;
+  ctx.fillStyle='#69a85c'; ctx.fillRect(x0,y0,x1-x0,y1-y0);                       // meadow
+  ctx.fillStyle='#3f7a4a'; ctx.fillRect(x0,y0,Math.min(1080,x1)-x0,y1-y0);        // forest floor
+  ctx.fillStyle='#e8d9e8'; if (y0<520) ctx.fillRect(Math.max(1500,x0),y0,x1-Math.max(1500,x0),Math.min(520,y1)-y0); // frost
+  ctx.fillStyle='#e6c07a'; if (x1>2620) ctx.fillRect(Math.max(2620,x0),y0,x1-Math.max(2620,x0),y1-y0);              // dunes
+  /* soft region blends */
+  ctx.globalAlpha=.35; ctx.fillStyle='#8fce6e';
+  for (let i=0;i<26;i++){ const gx=((i*733)%WORLD.w), gy=((i*911)%WORLD.h);
+    if (gx>x0-220&&gx<x1+220&&gy>y0-220&&gy<y1+220){ ctx.beginPath(); ctx.ellipse(gx,gy,190,110,i,0,6.29); ctx.fill(); } }
+  ctx.globalAlpha=1;
+  /* dune ripples */
+  ctx.strokeStyle='rgba(190,140,70,.5)'; ctx.lineWidth=3;
+  for (let i=0;i<40;i++){ const gx=2700+((i*389)%820), gy=120+((i*547)%2360);
+    if (gx>x0-120&&gx<x1+120&&gy>y0-60&&gy<y1+60){ ctx.beginPath(); ctx.arc(gx,gy,64,0.15*Math.PI,0.85*Math.PI); ctx.stroke(); } }
+  /* paths */
+  ctx.strokeStyle='#d9bd8a'; ctx.lineCap='round';
+  const path=(pts,w)=>{ ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]); ctx.stroke(); };
+  path([[420,1250],[1150,1250],[1800,1250],[2620,1250],[3220,1280]],54);
+  path([[1800,420],[1800,1250],[1800,1780]],54);
+  path([[1800,1250],[1500,1650],[1420,2080]],40);
+  /* village plaza */
+  ctx.fillStyle='#cbb489'; ctx.beginPath(); ctx.ellipse(1800,1250,300,225,0,0,6.29); ctx.fill();
+  ctx.strokeStyle='rgba(150,120,75,.55)'; ctx.lineWidth=3;
+  for (const r of [90,160,235]){ ctx.beginPath(); ctx.ellipse(1800,1250,r*1.25,r*0.94,0,0,6.29); ctx.stroke(); }
+  /* lake */
+  const grad = ctx.createRadialGradient(LAKE.x,LAKE.y,60,LAKE.x,LAKE.y,LAKE.rx);
+  grad.addColorStop(0,'#7fd4f2'); grad.addColorStop(.75,'#3d9fd6'); grad.addColorStop(1,'#2b7fb8');
+  ctx.fillStyle='#e8d9a8'; ctx.beginPath(); ctx.ellipse(LAKE.x,LAKE.y,LAKE.rx+26,LAKE.ry+22,0,0,6.29); ctx.fill();
+  ctx.fillStyle=grad; ctx.beginPath(); ctx.ellipse(LAKE.x,LAKE.y,LAKE.rx,LAKE.ry,0,0,6.29); ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=2;
+  const t = performance.now()/1000;
+  for (let i=0;i<7;i++){ const rx=LAKE.x+Math.sin(i*2.4)*LAKE.rx*.55, ry=LAKE.y+Math.cos(i*1.9)*LAKE.ry*.5;
+    ctx.beginPath(); ctx.ellipse(rx,ry,26+10*Math.sin(t*1.6+i),7,0,0,6.29); ctx.stroke(); }
+  /* decor */
+  for (const d of decor){
+    if (d.x<x0||d.x>x1||d.y<y0||d.y>y1) continue;
+    if (d.kind==='grass'){ ctx.strokeStyle='rgba(46,110,52,.8)'; ctx.lineWidth=2;
+      for (let b=-1;b<=1;b++){ ctx.beginPath(); ctx.moveTo(d.x+b*4,d.y); ctx.lineTo(d.x+b*6,d.y-11*d.s); ctx.stroke(); } }
+    else { ctx.fillStyle=d.c; for(let p=0;p<5;p++){ const a=p/5*6.28;
+      ctx.beginPath(); ctx.arc(d.x+Math.cos(a)*4.5*d.s,d.y+Math.sin(a)*4.5*d.s,3.4*d.s,0,6.29); ctx.fill(); }
+      ctx.fillStyle='#ffd76a'; ctx.beginPath(); ctx.arc(d.x,d.y,2.6*d.s,0,6.29); ctx.fill(); }
+  }
+  /* north mountains */
+  for (let x=60;x<WORLD.w;x+=150){
+    if (x<x0-180||x>x1+180||y0>240) continue;
+    ctx.fillStyle='#7d8aa5'; ctx.beginPath(); ctx.moveTo(x-95,150); ctx.lineTo(x,18); ctx.lineTo(x+95,150); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.moveTo(x-30,62); ctx.lineTo(x,18); ctx.lineTo(x+30,62); ctx.lineTo(x+12,52); ctx.lineTo(x,66); ctx.lineTo(x-14,50); ctx.closePath(); ctx.fill();
+  }
+}
+function shadow(x,y,rx){ ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x,y,rx,rx*.36,0,0,6.29); ctx.fill(); }
+function drawObstacle(o){
+  shadow(o.x,o.y+6,o.r*1.15);
+  if (o.kind==='pine'||o.kind==='snowpine'){
+    ctx.fillStyle='#6b4a2f'; ctx.fillRect(o.x-4*o.s,o.y-8*o.s,8*o.s,18*o.s);
+    const cols = o.kind==='snowpine' ? ['#2e6b5e','#3a8572','#dfeef2'] : ['#256b3a','#2f8a4a','#43b364'];
+    for (let i=0;i<3;i++){ const w=(44-i*10)*o.s, top=o.y-(66-i*20)*o.s;
+      ctx.fillStyle=cols[i]; ctx.beginPath(); ctx.moveTo(o.x-w/2,o.y-(8+i*18)*o.s);
+      ctx.lineTo(o.x,top); ctx.lineTo(o.x+w/2,o.y-(8+i*18)*o.s); ctx.closePath(); ctx.fill(); }
+  } else if (o.kind==='crystal'){
+    ctx.fillStyle='#9be8ff'; ctx.strokeStyle='#3d9fd6'; ctx.lineWidth=2;
+    for (const [dx,h,w] of [[0,52,15],[-15,34,11],[15,40,12]]){
+      ctx.beginPath(); ctx.moveTo(o.x+(dx-w)*o.s,o.y); ctx.lineTo(o.x+dx*o.s,o.y-h*o.s);
+      ctx.lineTo(o.x+(dx+w)*o.s,o.y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  } else if (o.kind==='cactus'){
+    ctx.fillStyle='#3f9e5e'; ctx.strokeStyle='#2e7a46'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.roundRect(o.x-9*o.s,o.y-52*o.s,18*o.s,54*o.s,9*o.s); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(o.x-24*o.s,o.y-36*o.s,12*o.s,26*o.s,6*o.s); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(o.x+12*o.s,o.y-42*o.s,12*o.s,30*o.s,6*o.s); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#ff8fb3'; ctx.beginPath(); ctx.arc(o.x,o.y-54*o.s,5*o.s,0,6.29); ctx.fill();
+  } else {
+    ctx.fillStyle = o.kind==='icerock' ? '#cfe6f2' : (o.kind==='dunerock' ? '#c9a06a' : '#8d97a5');
+    ctx.beginPath(); ctx.moveTo(o.x-o.r*1.25,o.y+o.r*.5); ctx.lineTo(o.x-o.r*.7,o.y-o.r*.75);
+    ctx.lineTo(o.x+o.r*.25,o.y-o.r*1.05); ctx.lineTo(o.x+o.r*1.2,o.y-o.r*.25); ctx.lineTo(o.x+o.r,o.y+o.r*.55);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath();
+    ctx.moveTo(o.x-o.r*.7,o.y-o.r*.75); ctx.lineTo(o.x+o.r*.25,o.y-o.r*1.05); ctx.lineTo(o.x+o.r*.1,o.y-o.r*.2); ctx.closePath(); ctx.fill();
+  }
+}
+function drawHouse(h){
+  shadow(h.x+h.w/2,h.y+h.h+8,h.w*.58);
+  ctx.fillStyle='#f2e3c4'; ctx.fillRect(h.x,h.y+34,h.w,h.h-34);
+  ctx.fillStyle='rgba(0,0,0,.08)'; for(let i=1;i<4;i++) ctx.fillRect(h.x,h.y+34+i*(h.h-34)/4,h.w,3);
+  ctx.fillStyle=h.c; ctx.beginPath(); ctx.moveTo(h.x-16,h.y+42); ctx.lineTo(h.x+h.w/2,h.y-34);
+  ctx.lineTo(h.x+h.w+16,h.y+42); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.25)'; ctx.beginPath(); ctx.moveTo(h.x+h.w/2,h.y-34);
+  ctx.lineTo(h.x+h.w+16,h.y+42); ctx.lineTo(h.x+h.w/2,h.y+42); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#6b4a2f'; ctx.fillRect(h.x+h.w/2-17,h.y+h.h-56,34,56);
+  ctx.fillStyle='#ffd76a'; ctx.beginPath(); ctx.arc(h.x+h.w/2+10,h.y+h.h-28,3.4,0,6.29); ctx.fill();
+  const lit = darkness()>0.22;
+  ctx.fillStyle = lit ? '#ffe29a' : '#9fd4ef';
+  ctx.fillRect(h.x+22,h.y+58,30,30); ctx.fillRect(h.x+h.w-52,h.y+58,30,30);
+  ctx.strokeStyle='#6b4a2f'; ctx.lineWidth=3; ctx.strokeRect(h.x+22,h.y+58,30,30); ctx.strokeRect(h.x+h.w-52,h.y+58,30,30);
+  ctx.fillStyle='rgba(0,0,0,.55)'; ctx.font='700 13px sans-serif'; ctx.textAlign='center';
+  ctx.fillText(h.label,h.x+h.w/2,h.y+h.h+22);
+}
+function drawPerson(x,y,c,hat,face,bob,isPlayer){
+  shadow(x,y+20,17);
+  const by = y + bob;
+  ctx.fillStyle=c; ctx.beginPath(); ctx.moveTo(x-15,by+20); ctx.quadraticCurveTo(x-17,by-8,x,by-12);
+  ctx.quadraticCurveTo(x+17,by-8,x+15,by+20); ctx.closePath(); ctx.fill();          // cloak
+  ctx.fillStyle='rgba(255,255,255,.28)'; ctx.fillRect(x-2.5,by-10,5,28);           // trim
+  ctx.fillStyle='#f2c79b'; ctx.beginPath(); ctx.arc(x,by-20,11,0,6.29); ctx.fill(); // head
+  ctx.fillStyle='#26304a';
+  ctx.beginPath(); ctx.arc(x+face.x*4-4,by-20+face.y*2,1.7,0,6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(x+face.x*4+4,by-20+face.y*2,1.7,0,6.29); ctx.fill();
+  if (hat==='hood'){ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,by-23,13.5,Math.PI,0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-13,by-23); ctx.lineTo(x,by-44); ctx.lineTo(x+13,by-23); ctx.closePath(); ctx.fill(); }
+  else if (hat==='cap'){ ctx.fillStyle='#5a4632'; ctx.beginPath(); ctx.arc(x,by-24,11.5,Math.PI,0); ctx.fill();
+    ctx.fillRect(x-13,by-25,26,4); }
+  else if (hat==='flower'){ ctx.fillStyle='#ff8fb3';
+    for(let i=0;i<6;i++){ const a=i/6*6.28; ctx.beginPath(); ctx.arc(x+Math.cos(a)*8,by-31+Math.sin(a)*4,4.4,0,6.29); ctx.fill(); } }
+  else if (hat==='helm'){ ctx.fillStyle='#b9c6d8'; ctx.beginPath(); ctx.arc(x,by-22,12.5,Math.PI,0); ctx.fill();
+    ctx.fillStyle='#ff5a6e'; ctx.fillRect(x-2.5,by-42,5,14); }
+  else { ctx.fillStyle='#4a3220'; ctx.beginPath(); ctx.arc(x,by-24,11.5,Math.PI,0); ctx.fill(); } // hair
+  if (isPlayer){ /* scarf + sword */
+    ctx.fillStyle='#ffd76a'; ctx.fillRect(x-10,by-13,20,6);
+    if (player.attackT>0){
+      const a = Math.atan2(face.y,face.x), sweep = (0.2-player.attackT)/0.2;
+      ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=5; ctx.lineCap='round';
+      ctx.beginPath(); ctx.arc(x,y-4,58,a-1.1+sweep*2.0,a-0.4+sweep*2.0); ctx.stroke();
+      ctx.strokeStyle='#e8f2ff'; ctx.lineWidth=4;
+      const sa=a-0.75+sweep*2.0;
+      ctx.beginPath(); ctx.moveTo(x+Math.cos(sa)*20,y-4+Math.sin(sa)*20);
+      ctx.lineTo(x+Math.cos(sa)*66,y-4+Math.sin(sa)*66); ctx.stroke();
+    } else {
+      ctx.strokeStyle='#c8d6e8'; ctx.lineWidth=4; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(x+14,by+2); ctx.lineTo(x+24,by+18); ctx.stroke();
+    }
+  }
+}
+function drawEnemy(en,t){
+  shadow(en.x,en.y+en.r*.85,en.r);
+  const flash = en.hurtT>0;
+  if (en.type==='slime'){
+    const sq = 1 + Math.sin(t*7+en.homeX)*0.14;
+    ctx.fillStyle = flash?'#ffffff':'rgba(96,210,110,.92)';
+    ctx.beginPath(); ctx.ellipse(en.x,en.y,en.r*sq,en.r*(2-sq)*0.88,0,0,6.29); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(en.x-6,en.y-8,7,4.5,-.6,0,6.29); ctx.fill();
+    ctx.fillStyle='#1d3a24'; ctx.beginPath(); ctx.arc(en.x-6,en.y-2,2.6,0,6.29); ctx.arc(en.x+6,en.y-2,2.6,0,6.29); ctx.fill();
+  } else if (en.type==='wolf'){
+    const dir = player.x>=en.x?1:-1;
+    ctx.fillStyle = flash?'#ffffff':'#6e5a7e';
+    ctx.beginPath(); ctx.ellipse(en.x,en.y,24,14,0,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(en.x+dir*24,en.y-8,11,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(en.x+dir*17,en.y-16); ctx.lineTo(en.x+dir*21,en.y-27); ctx.lineTo(en.x+dir*26,en.y-15); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = flash?'#fff':'#6e5a7e'; ctx.lineWidth=6; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(en.x-dir*22,en.y-4); ctx.lineTo(en.x-dir*36,en.y-14+Math.sin(t*9)*4); ctx.stroke();
+    ctx.lineWidth=5; for (const lx of [-14,12]){ ctx.beginPath(); ctx.moveTo(en.x+lx,en.y+10); ctx.lineTo(en.x+lx,en.y+22); ctx.stroke(); }
+    ctx.fillStyle='#ffd76a'; ctx.beginPath(); ctx.arc(en.x+dir*28,en.y-10,2.6,0,6.29); ctx.fill();
+  } else if (en.type==='skeleton'){
+    ctx.strokeStyle = flash?'#fff':'#e8e4d8'; ctx.lineWidth=5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(en.x,en.y-8); ctx.lineTo(en.x,en.y+14); ctx.stroke();
+    for (let i=0;i<3;i++){ ctx.beginPath(); ctx.moveTo(en.x-11,en.y-2+i*7); ctx.lineTo(en.x+11,en.y-2+i*7); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(en.x-4,en.y+14); ctx.lineTo(en.x-9,en.y+27); ctx.moveTo(en.x+4,en.y+14); ctx.lineTo(en.x+9,en.y+27); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(en.x,en.y-4); ctx.lineTo(en.x-17,en.y+6); ctx.moveTo(en.x,en.y-4); ctx.lineTo(en.x+18,en.y-10); ctx.stroke();
+    ctx.fillStyle = flash?'#fff':'#f4f0e2'; ctx.beginPath(); ctx.arc(en.x,en.y-19,11,0,6.29); ctx.fill();
+    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(en.x-4,en.y-20,3,0,6.29); ctx.arc(en.x+4,en.y-20,3,0,6.29); ctx.fill();
+    ctx.fillStyle='#ff8a3c'; ctx.beginPath(); ctx.arc(en.x-4,en.y-20,1.4,0,6.29); ctx.arc(en.x+4,en.y-20,1.4,0,6.29); ctx.fill();
+  } else { /* golem */
+    const bob = Math.sin(t*3)*3;
+    ctx.fillStyle = flash?'#ffffff':'#7a5a4a';
+    ctx.beginPath(); ctx.moveTo(en.x-40,en.y+38); ctx.lineTo(en.x-30,en.y-28+bob); ctx.lineTo(en.x+30,en.y-28+bob);
+    ctx.lineTo(en.x+40,en.y+38); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = flash?'#ffe9d6':'#96755e';
+    ctx.beginPath(); ctx.arc(en.x-46,en.y+2+bob,17,0,6.29); ctx.arc(en.x+46,en.y+2-bob,17,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(en.x,en.y-42+bob,20,0,6.29); ctx.fill();
+    const pulse = .65+.35*Math.sin(t*5);
+    ctx.fillStyle='rgba(255,'+Math.round(110*pulse+40)+',40,1)';
+    ctx.beginPath(); ctx.arc(en.x,en.y-4+bob,11+3*pulse,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(en.x-7,en.y-45+bob,3.4,0,6.29); ctx.arc(en.x+7,en.y-45+bob,3.4,0,6.29); ctx.fill();
+    ctx.strokeStyle='rgba(255,140,50,.85)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(en.x-24,en.y-24+bob); ctx.lineTo(en.x-8,en.y-6+bob); ctx.lineTo(en.x-20,en.y+16+bob); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(en.x+22,en.y-20+bob); ctx.lineTo(en.x+9,en.y+2+bob); ctx.lineTo(en.x+24,en.y+24+bob); ctx.stroke();
+  }
+  if (en.hp < en.maxHp){
+    const w = Math.max(44,en.r*2);
+    ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(en.x-w/2,en.y-en.r-24,w,7);
+    ctx.fillStyle = en.type==='golem' ? '#ff8a3c' : '#ff5a6e';
+    ctx.fillRect(en.x-w/2+1,en.y-en.r-23,(w-2)*clamp(en.hp/en.maxHp,0,1),5);
+    if (en.type==='golem'){ ctx.fillStyle='#fff'; ctx.font='800 13px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('🔥 EMBER GOLEM',en.x,en.y-en.r-32); }
+  }
+}
+function drawPickup(p,t){
+  const bob = Math.sin(t*3.2+p.bob)*4, y = p.y+bob;
+  if (p.kind==='coin'){
+    ctx.fillStyle='#ffd76a'; ctx.strokeStyle='#c99a3c'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(p.x,y,8*Math.abs(Math.cos(t*3+p.bob))+.5,9,0,0,6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#c99a3c'; ctx.font='800 9px sans-serif'; ctx.textAlign='center'; ctx.fillText('¢',p.x,y+3);
+  } else if (p.kind==='shard'){
+    ctx.save(); ctx.shadowColor='#7ce7ff'; ctx.shadowBlur=16;
+    ctx.fillStyle='#aef2ff'; ctx.beginPath();
+    ctx.moveTo(p.x,y-17); ctx.lineTo(p.x+10,y); ctx.lineTo(p.x,y+17); ctx.lineTo(p.x-10,y); ctx.closePath(); ctx.fill();
+    ctx.restore(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(p.x,y,3.4,0,6.29); ctx.fill();
+  } else if (p.kind==='herb'){
+    ctx.strokeStyle='#2e7a46'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(p.x,p.y+8); ctx.lineTo(p.x,y-4); ctx.stroke();
+    ctx.fillStyle='#c39bff'; for(let i=0;i<6;i++){ const a=i/6*6.28;
+      ctx.beginPath(); ctx.arc(p.x+Math.cos(a)*7,y-8+Math.sin(a)*5,4.6,0,6.29); ctx.fill(); }
+    ctx.fillStyle='#ffe29a'; ctx.beginPath(); ctx.arc(p.x,y-8,3.2,0,6.29); ctx.fill();
+  } else {
+    ctx.fillStyle='#ff5a7a'; ctx.beginPath();
+    ctx.moveTo(p.x,y+10); ctx.bezierCurveTo(p.x-15,y-2,p.x-8,y-14,p.x,y-5);
+    ctx.bezierCurveTo(p.x+8,y-14,p.x+15,y-2,p.x,y+10); ctx.fill();
+  }
+}
+function render(){
+  const t = performance.now()/1000;
+  ctx.save();
+  ctx.translate(VW/2-cam.x, VH/2-cam.y);
+  drawGround();
+  const x0=cam.x-VW/2-90, x1=cam.x+VW/2+90, y0=cam.y-VH/2-120, y1=cam.y+VH/2+90;
+  for (const p of pickups) if (!p.taken && p.x>x0&&p.x<x1&&p.y>y0&&p.y<y1) drawPickup(p,t);
+  for (const h of houses) if (h.x+h.w>x0&&h.x<x1&&h.y+h.h>y0&&h.y<y1) drawHouse(h);
+  /* y-sorted world objects */
+  const drawables = [];
+  for (const o of obstacles) if (o.x>x0&&o.x<x1&&o.y>y0&&o.y<y1) drawables.push({y:o.y,f:()=>drawObstacle(o)});
+  for (const n of npcs) drawables.push({y:n.y,f:()=>{
+    drawPerson(n.x,n.y,n.c,n.hat,{x:0,y:1},Math.sin(t*2+n.x)*1.4,false);
+    ctx.fillStyle='rgba(0,0,0,.55)'; ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+    const w=ctx.measureText(n.name).width+14;
+    ctx.beginPath(); ctx.roundRect(n.x-w/2,n.y-64,w,19,9); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillText(n.name,n.x,n.y-50);
+    if (n.quest){ const q=quests[n.quest];
+      const mark = q.state==='available' ? '!' : (q.state==='active'&&questProgress(n.quest)>=q.target ? '?' : null);
+      if (mark){ ctx.fillStyle='#ffd76a'; ctx.font='900 26px sans-serif';
+        ctx.fillText(mark,n.x,n.y-72+Math.sin(t*4)*4); } }
+  }});
+  for (const en of enemies) if (en.x>x0&&en.x<x1&&en.y>y0&&en.y<y1) drawables.push({y:en.y,f:()=>drawEnemy(en,t)});
+  drawables.push({y:player.y,f:()=>{
+    if (player.hurtT>0 && Math.floor(t*18)%2===0) ctx.globalAlpha=.45;
+    drawPerson(player.x,player.y,'#2e8a7a','hair',player.face, player.moving?Math.abs(Math.sin(player.walkT))*3.4:0, true);
+    ctx.globalAlpha=1;
+  }});
+  drawables.sort((a,b)=>a.y-b.y).forEach(d=>d.f());
+  /* lamps */
+  for (const l of lamps){
+    ctx.fillStyle='#4a3a28'; ctx.fillRect(l.x-2.5,l.y-34,5,36);
+    ctx.fillStyle = darkness()>0.15 ? '#ffe29a' : '#d8d8c8';
+    ctx.beginPath(); ctx.arc(l.x,l.y-40,7,0,6.29); ctx.fill();
+    ctx.strokeStyle='#4a3a28'; ctx.lineWidth=2; ctx.stroke();
+  }
+  for (const p of particles){ ctx.globalAlpha=clamp(p.life/p.max,0,1); ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29); ctx.fill(); }
+  ctx.globalAlpha=1;
+  ctx.font='800 15px sans-serif'; ctx.textAlign='center';
+  for (const f of floaters){ ctx.globalAlpha=clamp(f.life,0,1);
+    ctx.strokeStyle='rgba(0,0,0,.65)'; ctx.lineWidth=3.5; ctx.strokeText(f.text,f.x,f.y);
+    ctx.fillStyle=f.color; ctx.fillText(f.text,f.x,f.y); }
+  ctx.globalAlpha=1;
+  ctx.restore();
+
+  /* night + weather overlays (screen space) */
+  const dark = darkness();
+  if (dark>0.02){
+    ctx.fillStyle='rgba(10,16,48,'+dark+')'; ctx.fillRect(0,0,VW,VH);
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    const glow=(wx,wy,r,a)=>{ const sx=wx-cam.x+VW/2, sy=wy-cam.y+VH/2;
+      if (sx<-r||sx>VW+r||sy<-r||sy>VH+r) return;
+      const g=ctx.createRadialGradient(sx,sy,4,sx,sy,r);
+      g.addColorStop(0,'rgba(255,205,110,'+a+')'); g.addColorStop(1,'rgba(255,205,110,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(sx,sy,r,0,6.29); ctx.fill(); };
+    glow(player.x,player.y,150,0.30*dark*1.6);
+    for (const l of lamps) glow(l.x,l.y-40,120,0.42*dark*1.6);
+    for (const h of houses) glow(h.x+h.w/2,h.y+h.h/2,150,0.30*dark*1.6);
+    ctx.restore();
+  }
+  if (weather==='Rain'){
+    ctx.strokeStyle='rgba(170,210,255,.55)'; ctx.lineWidth=1.6; ctx.beginPath();
+    for (const p of precip){ const sx=p.x-cam.x+VW/2, sy=p.y-cam.y+VH/2;
+      ctx.moveTo(sx,sy); ctx.lineTo(sx-4,sy+15); }
+    ctx.stroke();
+    ctx.fillStyle='rgba(70,100,150,.14)'; ctx.fillRect(0,0,VW,VH);
+  } else if (weather==='Snow'){
+    ctx.fillStyle='rgba(255,255,255,.9)';
+    for (const p of precip){ const sx=p.x-cam.x+VW/2+Math.sin(t*2+p.y*0.02)*9, sy=p.y-cam.y+VH/2;
+      ctx.beginPath(); ctx.arc(sx,sy,2.6,0,6.29); ctx.fill(); }
+  }
+  if (player.hurtT>0.12){ ctx.fillStyle='rgba(255,40,60,.16)'; ctx.fillRect(0,0,VW,VH); }
+  drawMinimap();
+}
+function drawMinimap(){
+  const W=mini.width,H=mini.height,sx=W/WORLD.w,sy=H/WORLD.h;
+  mctx.fillStyle='#69a85c'; mctx.fillRect(0,0,W,H);
+  mctx.fillStyle='#3f7a4a'; mctx.fillRect(0,0,1080*sx,H);
+  mctx.fillStyle='#e8d9e8'; mctx.fillRect(1500*sx,0,W-1500*sx,520*sy);
+  mctx.fillStyle='#e6c07a'; mctx.fillRect(2620*sx,0,W-2620*sx,H);
+  mctx.fillStyle='#3d9fd6'; mctx.beginPath();
+  mctx.ellipse(LAKE.x*sx,LAKE.y*sy,LAKE.rx*sx,LAKE.ry*sy,0,0,6.29); mctx.fill();
+  mctx.fillStyle='#cbb489'; mctx.beginPath(); mctx.ellipse(1800*sx,1250*sy,300*sx,225*sy,0,0,6.29); mctx.fill();
+  const dot=(x,y,c,r)=>{ mctx.fillStyle=c; mctx.beginPath(); mctx.arc(x*sx,y*sy,r,0,6.29); mctx.fill();
+    mctx.strokeStyle='rgba(0,0,0,.6)'; mctx.lineWidth=1.6; mctx.stroke(); };
+  if (quests.shards.state==='active') for (const p of pickups) if(p.kind==='shard'&&!p.taken) dot(p.x,p.y,'#7ce7ff',4.5);
+  for (const en of enemies) if (en.type==='golem') dot(en.x,en.y,'#ff4040',8);
+  for (const n of npcs) dot(n.x,n.y,'#ffd76a',5.5);
+  dot(player.x,player.y,'#ffffff',6.5);
+  mctx.strokeStyle='rgba(255,255,255,.75)'; mctx.lineWidth=2;
+  mctx.strokeRect((cam.x-VW/2)*sx,(cam.y-VH/2)*sy,VW*sx,VH*sy);
+}
+
+/* ---------- HUD ---------- */
+let hudT = 0;
+function updateHud(dt){
+  hudT -= dt; if (hudT>0) return; hudT = 0.12;
+  document.getElementById('hpFill').style.width = clamp(player.hp/player.maxHp*100,0,100)+'%';
+  document.getElementById('hpText').textContent = Math.ceil(player.hp)+' / '+player.maxHp+' HP';
+  document.getElementById('xpFill').style.width = clamp(player.xp/player.xpNext*100,0,100)+'%';
+  document.getElementById('xpText').textContent = 'XP '+player.xp+' / '+player.xpNext;
+  document.getElementById('levelLine').textContent = 'Level '+player.level+' · Damage '+player.damage+' · Quests '+questsDone()+'/4';
+  document.getElementById('coins').textContent = player.coins;
+  document.getElementById('shards').textContent = player.shards;
+  document.getElementById('herbs').textContent = player.herbs;
+  document.getElementById('potions').textContent = player.potions;
+  document.getElementById('zoneName').textContent = zoneAt(player.x,player.y);
+  document.getElementById('clock').textContent = clockLabel();
+  const lines = Object.entries(quests).map(([id,q])=>{
+    if (q.state==='done') return '<div class="qdone">✔ '+q.title+'</div>';
+    if (q.state==='locked') return '<div>🔒 ??? (help the villagers first)</div>';
+    if (q.state==='available') return '<div>❗ '+q.title+' — talk to '+npcs.find(n=>n.id===q.giver).name+'</div>';
+    return '<div>▸ '+q.title+': <b>'+questProgress(id)+' / '+q.target+'</b>'+
+      (questProgress(id)>=q.target?' — return to '+npcs.find(n=>n.id===q.giver).name+'!':'')+'</div>';
+  });
+  document.getElementById('questList').innerHTML = lines.join('');
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05,(now-last)/1000); last = now;
+  if (state==='playing' && !paused && !dialogueOpen) update(dt);
+  else if (state==='menu'){ /* gentle menu pan over the village */
+    dayT = (dayT + dt/600) % 1;
+    cam.x = 1800 + Math.sin(now/9000)*420; cam.y = 1250 + Math.cos(now/11000)*300;
+  }
+  render(); updateHud(dt);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
